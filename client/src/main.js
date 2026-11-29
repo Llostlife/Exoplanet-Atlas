@@ -12,7 +12,10 @@ let w = 0;
 let h = 0;
 let dots = [];
 let alphas = { timeline: 1, period: 0 };
+let hovered = null;
 const progress = { t: 0 };
+const mouse = { x: -1, y: -1, active: false };
+const tip = document.getElementById("tip");
 const grid = { cols: 1, cell: 4 };
 
 const colors = {
@@ -123,6 +126,45 @@ function drawSceneAxes(axis, alpha) {
   ctx.fillText(axis.xTitle, (60 + w - 40) / 2, h - 28);
 }
 
+function findHovered() {
+  if (!mouse.active) return null;
+  let best = null;
+  let bestDist = Infinity;
+  for (const d of dots) {
+    if (d.r < 0.5) continue;
+    const dx = d.x - mouse.x;
+    const dy = d.y - mouse.y;
+    const dist = dx * dx + dy * dy;
+    const reach = Math.max(8, d.r + 4);
+    if (dist < reach * reach && dist < bestDist) {
+      best = d;
+      bestDist = dist;
+    }
+  }
+  return best;
+}
+
+function showTip() {
+  canvas.style.cursor = hovered ? "pointer" : "default";
+  if (!hovered) {
+    tip.style.display = "none";
+    return;
+  }
+  const p = hovered.planet;
+  const lines = [[p.name, true], ["Star: " + p.host], ["Found " + p.year + " by " + p.method_group]];
+  if (p.radius_earth) lines.push(["Radius: " + p.radius_earth.toFixed(2) + " Earths"]);
+  if (p.period_days) lines.push(["Orbit: " + p.period_days.toLocaleString(undefined, { maximumFractionDigits: 1 }) + " days"]);
+  tip.replaceChildren(...lines.map(([text, bold]) => {
+    const el = document.createElement(bold ? "b" : "div");
+    el.textContent = text;
+    return el;
+  }));
+  tip.style.display = "block";
+  const x = Math.min(mouse.x + 16, w - tip.offsetWidth - 8);
+  const y = Math.min(mouse.y + 16, h - tip.offsetHeight - 8);
+  tip.style.transform = "translate(" + x + "px, " + y + "px)";
+}
+
 function draw() {
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = "#8a93b2";
@@ -139,6 +181,14 @@ function draw() {
       ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+  if (hovered) {
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(hovered.x, hovered.y, hovered.r + 3, 0, Math.PI * 2);
+    ctx.stroke();
   }
 }
 
@@ -165,7 +215,9 @@ function render(t) {
   alphas = Object.fromEntries(scenes.map(s => [s, 0]));
   alphas[from] = 1 - clamp01(p / 0.4);
   alphas[to] = clamp01((p - 0.6) / 0.4);
+  hovered = findHovered();
   draw();
+  showTip();
 }
 
 function resize() {
@@ -202,6 +254,17 @@ gsap.to(progress, {
   ease: "none",
   scrollTrigger: { trigger: "#story", start: "top top", end: "bottom bottom", scrub: 0.8 },
   onUpdate: () => render(progress.t)
+});
+
+window.addEventListener("pointermove", e => {
+  mouse.x = e.clientX;
+  mouse.y = e.clientY;
+  mouse.active = !e.target.closest(".card, #legend");
+  render(progress.t);
+});
+document.documentElement.addEventListener("mouseleave", () => {
+  mouse.active = false;
+  render(progress.t);
 });
 
 resize();

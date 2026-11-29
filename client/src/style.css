@@ -35,3 +35,20 @@ canvas { position: fixed; inset: 0; display: block; z-index: 0; }
 }
 .card h2 { margin: 0 0 6px; font-size: 18px; }
 .card p { margin: 0; color: #aab3d1; }
+
+#tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  display: none;
+  pointer-events: none;
+  padding: 8px 10px;
+  background: rgba(11, 13, 23, 0.92);
+  border: 1px solid rgba(138, 147, 178, 0.35);
+  border-radius: 8px;
+  font: 12px/1.45 system-ui, sans-serif;
+  color: #c9d0e8;
+  white-space: nowrap;
+}
+#tip b { display: block; color: #fff; font-size: 13px; margin-bottom: 2px; }
