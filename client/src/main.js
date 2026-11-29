@@ -11,7 +11,7 @@ const ctx = canvas.getContext("2d");
 let w = 0;
 let h = 0;
 let dots = [];
-let alphas = { timeline: 1, period: 0 };
+let alphas = { timeline: 1, period: 0, habitable: 0 };
 let hovered = null;
 const progress = { t: 0 };
 const mouse = { x: -1, y: -1, active: false };
@@ -28,12 +28,20 @@ const colors = {
 const methodOrder = Object.keys(colors);
 const groups = Object.fromEntries(methodOrder.map(m => [m, []]));
 
+const HZ = { outer: 0.36, inner: 1.1 };
+const worlds = [
+  { name: "Mars", flux: 0.43, radius: 0.53 },
+  { name: "Earth", flux: 1, radius: 1 },
+  { name: "Venus", flux: 1.9, radius: 0.95 }
+];
+
 const xTimeline = scaleLinear().domain([1991.5, 2026.5]);
 const xPeriod = scaleLog().domain([0.1, 1e5]).clamp(true);
-const yRadius = scaleLog().domain([0.3, 30]);
+const xFlux = scaleLog().domain([0.001, 1e4]).clamp(true);
+const yRadius = scaleLog().domain([0.3, 30]).clamp(true);
 const yCount = c => h - 60 - (c / grid.cols) * grid.cell;
 
-const scenes = ["timeline", "period"];
+const scenes = ["timeline", "period", "habitable"];
 
 const shortNumber = n => (n >= 1000 ? n / 1000 + "k" : String(n));
 
@@ -45,6 +53,50 @@ const axes = {
   period: {
     xScale: xPeriod, xTicks: [0.1, 1, 10, 100, 1000, 1e4, 1e5], xFormat: shortNumber, xTitle: "Orbital period (days)",
     yScale: yRadius, yTicks: [0.5, 1, 2, 5, 10, 20], yFormat: String, yTitle: "Planet radius (Earth = 1)"
+  },
+  habitable: {
+    xScale: xFlux, xTicks: [0.001, 0.01, 0.1, 1, 10, 100, 1000, 1e4], xFormat: shortNumber, xTitle: "Starlight received (Earth = 1)",
+    yScale: yRadius, yTicks: [0.5, 1, 2, 5, 10, 20], yFormat: String, yTitle: "Planet radius (Earth = 1)",
+    under(alpha) {
+      const x1 = xFlux(HZ.outer);
+      const x2 = xFlux(HZ.inner);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = "rgba(110, 231, 160, 0.10)";
+      ctx.fillRect(x1, 40, x2 - x1, h - 100);
+      ctx.strokeStyle = "rgba(110, 231, 160, 0.45)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x1, 40);
+      ctx.lineTo(x1, h - 60);
+      ctx.moveTo(x2, 40);
+      ctx.lineTo(x2, h - 60);
+      ctx.stroke();
+      ctx.textBaseline = "top";
+      ctx.fillStyle = "#6ee7a0";
+      ctx.textAlign = "center";
+      ctx.fillText("habitable zone", (x1 + x2) / 2, 48);
+      ctx.fillStyle = "#8a93b2";
+      ctx.textAlign = "right";
+      ctx.fillText("too cold", x1 - 8, 48);
+      ctx.textAlign = "left";
+      ctx.fillText("too hot", x2 + 8, 48);
+    },
+    over(alpha) {
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = "#ffffff";
+      ctx.fillStyle = "#ffffff";
+      ctx.lineWidth = 1.2;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      for (const world of worlds) {
+        const x = xFlux(world.flux);
+        const y = yRadius(world.radius);
+        ctx.beginPath();
+        ctx.arc(x, y, 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillText(world.name, x, y - 9);
+      }
+    }
   }
 };
 
@@ -79,7 +131,8 @@ function placeTimeline() {
       d.pos.timeline = {
         x: x0 + ((k % cols) + 0.5) * cell,
         y: bottom - (Math.floor(k / cols) + 0.5) * cell,
-        r
+        r,
+        ring: 0
       };
     });
   }
@@ -89,12 +142,22 @@ function placePeriod() {
   for (const d of dots) {
     const p = d.planet;
     d.pos.period = p.period_days > 0 && p.radius_earth > 0
-      ? { x: xPeriod(p.period_days), y: yRadius(p.radius_earth), r: 2 }
+      ? { x: xPeriod(p.period_days), y: yRadius(p.radius_earth), r: 2, ring: 0 }
       : null;
   }
 }
 
-const placers = { timeline: placeTimeline, period: placePeriod };
+function placeHabitable() {
+  for (const d of dots) {
+    const p = d.planet;
+    const inZone = p.zone === "habitable";
+    d.pos.habitable = p.insolation_earth > 0 && p.radius_earth > 0
+      ? { x: xFlux(p.insolation_earth), y: yRadius(p.radius_earth), r: inZone ? 3.2 : 1.6, ring: inZone ? 1 : 0 }
+      : null;
+  }
+}
+
+const placers = { timeline: placeTimeline, period: placePeriod, habitable: placeHabitable };
 
 function layoutAll() {
   for (const s of scenes) placers[s]();
@@ -102,7 +165,11 @@ function layoutAll() {
 
 function drawSceneAxes(axis, alpha) {
   if (alpha < 0.01) return;
+  axis.under?.(alpha);
   ctx.globalAlpha = alpha;
+  ctx.fillStyle = "#8a93b2";
+  ctx.strokeStyle = "rgba(138, 147, 178, 0.15)";
+  ctx.lineWidth = 1;
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
   for (const v of axis.yTicks) {
@@ -154,6 +221,8 @@ function showTip() {
   const lines = [[p.name, true], ["Star: " + p.host], ["Found " + p.year + " by " + p.method_group]];
   if (p.radius_earth) lines.push(["Radius: " + p.radius_earth.toFixed(2) + " Earths"]);
   if (p.period_days) lines.push(["Orbit: " + p.period_days.toLocaleString(undefined, { maximumFractionDigits: 1 }) + " days"]);
+  if (p.insolation_earth) lines.push(["Starlight: " + Number(p.insolation_earth.toPrecision(3)).toLocaleString() + " x Earth"]);
+  if (p.zone === "habitable") lines.push(["In the habitable zone"]);
   tip.replaceChildren(...lines.map(([text, bold]) => {
     const el = document.createElement(bold ? "b" : "div");
     el.textContent = text;
@@ -167,9 +236,6 @@ function showTip() {
 
 function draw() {
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = "#8a93b2";
-  ctx.strokeStyle = "rgba(138, 147, 178, 0.15)";
-  ctx.lineWidth = 1;
   ctx.font = "12px system-ui, sans-serif";
   for (const s of scenes) drawSceneAxes(axes[s], alphas[s]);
   ctx.globalAlpha = 0.7;
@@ -181,6 +247,18 @@ function draw() {
       ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+  ctx.strokeStyle = "#c8ffd9";
+  ctx.lineWidth = 1;
+  for (const d of dots) {
+    if (d.ring < 0.05) continue;
+    ctx.globalAlpha = d.ring * 0.9;
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, d.r + 2.5, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  for (const s of scenes) {
+    if (alphas[s] >= 0.01) axes[s].over?.(alphas[s]);
   }
   if (hovered) {
     ctx.globalAlpha = 1;
@@ -204,13 +282,15 @@ function render(t) {
     const pb = d.pos[to];
     if (!pa && !pb) {
       d.r = 0;
+      d.ring = 0;
       continue;
     }
-    const a = pa ?? { x: pb.x, y: pb.y, r: 0 };
-    const b = pb ?? { x: pa.x, y: pa.y, r: 0 };
+    const a = pa ?? { x: pb.x, y: pb.y, r: 0, ring: 0 };
+    const b = pb ?? { x: pa.x, y: pa.y, r: 0, ring: 0 };
     d.x = a.x + (b.x - a.x) * e;
     d.y = a.y + (b.y - a.y) * e;
     d.r = a.r + (b.r - a.r) * e;
+    d.ring = a.ring + (b.ring - a.ring) * e;
   }
   alphas = Object.fromEntries(scenes.map(s => [s, 0]));
   alphas[from] = 1 - clamp01(p / 0.4);
@@ -231,6 +311,7 @@ function resize() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   xTimeline.range([60, w - 40]);
   xPeriod.range([60, w - 40]);
+  xFlux.range([60, w - 40]);
   yRadius.range([h - 60, 40]);
   layoutAll();
   render(progress.t);
@@ -239,10 +320,13 @@ function resize() {
 async function main() {
   const res = await fetch("/api/planets");
   const planets = await res.json();
-  dots = planets.map(p => ({ planet: p, x: 0, y: 0, r: 0, pos: {} }));
+  dots = planets.map(p => ({ planet: p, x: 0, y: 0, r: 0, ring: 0, pos: {} }));
   for (const d of dots) groups[d.planet.method_group]?.push(d);
   layoutAll();
   render(progress.t);
+  const zones = await (await fetch("/api/zones")).json();
+  const habitable = zones.find(z => z.zone === "habitable");
+  document.getElementById("hz-count").textContent = habitable ? habitable.count : "many";
 }
 
 document.getElementById("legend").innerHTML = Object.entries(colors)
