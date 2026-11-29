@@ -1,0 +1,8 @@
+node_modules/
+.venv/
+dist/
+.ipynb_checkpoints/
+__pycache__/
+.env
+.DS_Store
+data/Exoplanets_Dataset.csv
