@@ -1,19 +1,44 @@
-body { margin: 0; background: #0b0d17; }
+:root { --font: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { margin: 0; background: #0b0d17; font-family: var(--font); -webkit-font-smoothing: antialiased; }
 canvas { position: fixed; inset: 0; display: block; z-index: 0; }
+
+#legend, #tip, .card {
+  background: rgba(14, 17, 30, 0.72);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
 #legend {
   position: fixed;
   top: 20px;
   right: 24px;
   z-index: 2;
-  padding: 10px 14px;
-  background: rgba(11, 13, 23, 0.75);
-  border: 1px solid rgba(138, 147, 178, 0.25);
-  border-radius: 8px;
-  font: 12px system-ui, sans-serif;
+  padding: 12px 16px;
+  font-size: 12px;
   color: #c9d0e8;
 }
-#legend div { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+#legend div { display: flex; align-items: center; gap: 8px; margin: 5px 0; }
 #legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+#tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  display: none;
+  pointer-events: none;
+  padding: 10px 14px;
+  border-radius: 14px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #c9d0e8;
+  white-space: nowrap;
+}
+#tip b { display: block; color: #fff; font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+
 #story { position: relative; z-index: 1; pointer-events: none; }
 .panel {
   height: 100vh;
@@ -23,34 +48,14 @@ canvas { position: fixed; inset: 0; display: block; z-index: 0; }
   padding: 0 5vw;
   box-sizing: border-box;
 }
+.panel.left { justify-content: flex-start; }
 .card {
   pointer-events: auto;
-  max-width: 320px;
-  padding: 16px 18px;
-  background: rgba(11, 13, 23, 0.78);
-  border: 1px solid rgba(138, 147, 178, 0.25);
-  border-radius: 10px;
+  max-width: 340px;
+  padding: 20px 22px;
   color: #dfe6ff;
-  font: 15px/1.5 system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
 }
-.card h2 { margin: 0 0 6px; font-size: 18px; }
+.card h2 { margin: 0 0 8px; font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }
 .card p { margin: 0; color: #aab3d1; }
-
-#tip {
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 3;
-  display: none;
-  pointer-events: none;
-  padding: 8px 10px;
-  background: rgba(11, 13, 23, 0.92);
-  border: 1px solid rgba(138, 147, 178, 0.35);
-  border-radius: 8px;
-  font: 12px/1.45 system-ui, sans-serif;
-  color: #c9d0e8;
-  white-space: nowrap;
-}
-#tip b { display: block; color: #fff; font-size: 13px; margin-bottom: 2px; }
-
-.panel.left { justify-content: flex-start; }

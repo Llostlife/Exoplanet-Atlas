@@ -1,18 +1,25 @@
 import "./style.css";
+import "@fontsource-variable/inter";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { scaleLog, scaleLinear } from "d3";
+import { scaleLog, scaleLinear, rgb } from "d3";
 
 gsap.registerPlugin(ScrollTrigger);
 
 const canvas = document.getElementById("stage");
 const ctx = canvas.getContext("2d");
+const FONT = "'Inter Variable', system-ui, sans-serif";
+
+const FEATURED_HOST = "TRAPPIST-1";
+const DAYS_PER_SECOND = 0.6;
 
 let w = 0;
 let h = 0;
 let dots = [];
-let alphas = { timeline: 1, period: 0, habitable: 0 };
+let alphas = { timeline: 1, period: 0, habitable: 0, orbit: 0 };
 let hovered = null;
+let orbitInfo = null;
+let clock = 0;
 const progress = { t: 0 };
 const mouse = { x: -1, y: -1, active: false };
 const tip = document.getElementById("tip");
@@ -40,8 +47,13 @@ const xPeriod = scaleLog().domain([0.1, 1e5]).clamp(true);
 const xFlux = scaleLog().domain([0.001, 1e4]).clamp(true);
 const yRadius = scaleLog().domain([0.3, 30]).clamp(true);
 const yCount = c => h - 60 - (c / grid.cols) * grid.cell;
+const starColor = scaleLinear()
+  .domain([2500, 4000, 5800, 7500])
+  .range(["#ff6a3d", "#ffb347", "#fff1c1", "#cfe3ff"])
+  .clamp(true);
 
-const scenes = ["timeline", "period", "habitable"];
+const scenes = ["timeline", "period", "habitable", "orbit"];
+const orbitStart = (scenes.length - 2) / (scenes.length - 1);
 
 const shortNumber = n => (n >= 1000 ? n / 1000 + "k" : String(n));
 
@@ -96,6 +108,51 @@ const axes = {
         ctx.stroke();
         ctx.fillText(world.name, x, y - 9);
       }
+    }
+  },
+  orbit: {
+    under(alpha) {
+      if (!orbitInfo) return;
+      const { cx, cy, zoneInner, zoneOuter, system, teff } = orbitInfo;
+      ctx.globalAlpha = alpha;
+      if (zoneOuter > 0) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, zoneOuter, 0, Math.PI * 2);
+        ctx.arc(cx, cy, zoneInner, 0, Math.PI * 2, true);
+        ctx.fillStyle = "rgba(110, 231, 160, 0.10)";
+        ctx.fill();
+      }
+      ctx.strokeStyle = "rgba(138, 147, 178, 0.28)";
+      ctx.lineWidth = 1;
+      for (const d of system) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, d.orbit.radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      const color = starColor(teff || 5800);
+      const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, 48);
+      glow.addColorStop(0, color);
+      glow.addColorStop(0.2, color);
+      glow.addColorStop(1, rgb(color).copy({ opacity: 0 }).formatRgb());
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+      ctx.fill();
+    },
+    over(alpha) {
+      if (!orbitInfo) return;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = "#c9d0e8";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      for (const d of orbitInfo.system) ctx.fillText(d.planet.name.split(" ").pop(), d.x, d.y - d.r - 5);
+      ctx.fillStyle = "#8a93b2";
+      ctx.textBaseline = "top";
+      ctx.fillText(FEATURED_HOST + " system, star and planets not to scale, 1 second = " + DAYS_PER_SECOND + " days", orbitInfo.cx, h - 28);
     }
   }
 };
@@ -157,7 +214,47 @@ function placeHabitable() {
   }
 }
 
-const placers = { timeline: placeTimeline, period: placePeriod, habitable: placeHabitable };
+function placeOrbit() {
+  for (const d of dots) d.pos.orbit = null;
+  orbitInfo = null;
+  const system = dots.filter(d => d.planet.host === FEATURED_HOST && d.planet.semi_major_au > 0 && d.planet.period_days > 0);
+  if (!system.length) return;
+  const maxA = Math.max(...system.map(d => d.planet.semi_major_au));
+  const pxPerAU = (0.42 * Math.min(w, h)) / maxA;
+  const lums = system
+    .filter(d => d.planet.insolation_earth > 0)
+    .map(d => d.planet.insolation_earth * d.planet.semi_major_au ** 2)
+    .sort((a, b) => a - b);
+  const lum = lums.length ? lums[Math.floor(lums.length / 2)] : 0;
+  orbitInfo = {
+    system,
+    cx: w * 0.62,
+    cy: h * 0.5,
+    teff: system[0].planet.star_teff_k,
+    zoneInner: lum ? Math.sqrt(lum / HZ.inner) * pxPerAU : 0,
+    zoneOuter: lum ? Math.sqrt(lum / HZ.outer) * pxPerAU : 0
+  };
+  system.forEach((d, i) => {
+    d.orbit = { radius: d.planet.semi_major_au * pxPerAU, phase: i * 2.4 };
+    d.pos.orbit = {
+      x: orbitInfo.cx,
+      y: orbitInfo.cy,
+      r: 4 + Math.min(d.planet.radius_earth || 1, 4) * 2,
+      ring: d.planet.zone === "habitable" ? 1 : 0
+    };
+  });
+}
+
+function updateOrbits() {
+  if (!orbitInfo) return;
+  for (const d of orbitInfo.system) {
+    const angle = d.orbit.phase + (2 * Math.PI * clock * DAYS_PER_SECOND) / d.planet.period_days;
+    d.pos.orbit.x = orbitInfo.cx + d.orbit.radius * Math.cos(angle);
+    d.pos.orbit.y = orbitInfo.cy + d.orbit.radius * Math.sin(angle);
+  }
+}
+
+const placers = { timeline: placeTimeline, period: placePeriod, habitable: placeHabitable, orbit: placeOrbit };
 
 function layoutAll() {
   for (const s of scenes) placers[s]();
@@ -166,6 +263,7 @@ function layoutAll() {
 function drawSceneAxes(axis, alpha) {
   if (alpha < 0.01) return;
   axis.under?.(alpha);
+  if (!axis.xScale) return;
   ctx.globalAlpha = alpha;
   ctx.fillStyle = "#8a93b2";
   ctx.strokeStyle = "rgba(138, 147, 178, 0.15)";
@@ -236,7 +334,7 @@ function showTip() {
 
 function draw() {
   ctx.clearRect(0, 0, w, h);
-  ctx.font = "12px system-ui, sans-serif";
+  ctx.font = "12px " + FONT;
   for (const s of scenes) drawSceneAxes(axes[s], alphas[s]);
   ctx.globalAlpha = 0.7;
   for (const method of methodOrder) {
@@ -271,6 +369,7 @@ function draw() {
 }
 
 function render(t) {
+  updateOrbits();
   const f = t * (scenes.length - 1);
   const i = Math.min(Math.floor(f), scenes.length - 2);
   const p = clamp01((f - i - 0.25) / 0.5);
@@ -340,6 +439,11 @@ gsap.to(progress, {
   onUpdate: () => render(progress.t)
 });
 
+gsap.ticker.add(time => {
+  clock = time;
+  if (progress.t > orbitStart) render(progress.t);
+});
+
 window.addEventListener("pointermove", e => {
   mouse.x = e.clientX;
   mouse.y = e.clientY;
@@ -350,6 +454,8 @@ document.documentElement.addEventListener("mouseleave", () => {
   mouse.active = false;
   render(progress.t);
 });
+
+document.fonts?.load("12px 'Inter Variable'").then(() => render(progress.t));
 
 resize();
 window.addEventListener("resize", resize);
