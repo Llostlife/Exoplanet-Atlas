@@ -13,6 +13,7 @@ const FONT = "'Inter Variable', system-ui, sans-serif";
 const FEATURED_HOST = "TRAPPIST-1";
 const DAYS_PER_SECOND = 0.6;
 const FULL_LABELS = true;
+const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 let w = 0;
 let h = 0;
@@ -62,6 +63,9 @@ const sceneNames = {
   orbit: FEATURED_HOST + " system"
 };
 const nav = document.getElementById("progress");
+const stars = document.getElementById("stars");
+const hint = document.getElementById("hint");
+const baseTitle = document.title;
 nav.innerHTML = scenes
   .map((s, i) => `<button type="button" data-scene="${i}" aria-label="${sceneNames[s]}"><span>${sceneNames[s]}</span></button>`)
   .join("");
@@ -76,6 +80,7 @@ function updateNav(t) {
   const i = Math.round(t * (scenes.length - 1));
   if (i === activeScene) return;
   activeScene = i;
+  document.title = i === 0 ? baseTitle : sceneNames[scenes[i]] + " \u00b7 Exoplanet Atlas";
   nav.querySelectorAll("button").forEach((b, k) => {
     b.classList.toggle("active", k === i);
     b.setAttribute("aria-current", k === i ? "true" : "false");
@@ -422,6 +427,8 @@ function render(t) {
   alphas = Object.fromEntries(scenes.map(s => [s, 0]));
   alphas[from] = 1 - clamp01(p / 0.4);
   alphas[to] = clamp01((p - 0.6) / 0.4);
+  stars.style.opacity = alphas.orbit * 0.6;
+  hint.classList.toggle("gone", t > 0.01);
   hovered = findHovered();
   draw();
   showTip();
@@ -468,7 +475,7 @@ gsap.to(progress, {
 });
 
 gsap.ticker.add(time => {
-  clock = time;
+    if (!reduceMotion) clock = time;
   if (progress.t > orbitStart) render(progress.t);
 });
 
@@ -485,6 +492,10 @@ document.documentElement.addEventListener("mouseleave", () => {
 
 document.fonts?.load("12px 'Inter Variable'").then(() => render(progress.t));
 
+document.getElementById("top").addEventListener("click", e => {
+  e.preventDefault();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
 resize();
 window.addEventListener("resize", resize);
 main();

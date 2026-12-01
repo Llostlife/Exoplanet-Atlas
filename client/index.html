@@ -13,6 +13,9 @@
     <div id="legend"></div>
     <div id="tip"></div>
     <nav id="progress" aria-label="Story scenes"></nav>
+    <div id="stars"></div>
+    <div id="hint" aria-hidden="true">Scroll to explore <span>&darr;</span></div>
+    <noscript><p class="noscript">Exoplanet Atlas draws its planets with JavaScript. Please turn it on and refresh.</p></noscript>
     <main id="story">
       <section class="panel">
         <div class="card">
@@ -57,6 +60,16 @@
         </div>
       </section>
     </main>
+      <section class="panel left" id="credits">
+      <div class="card">
+        <h2>Credits</h2>
+        <p>Every planet here comes from the <a href="https://exoplanetarchive.ipac.caltech.edu/" target="_blank" rel="noopener noreferrer">NASA Exoplanet Archive</a> (Planetary Systems Composite Parameters table, snapshot from 2026).</p>
+        <p>This research has made use of the NASA Exoplanet Archive, which is operated by the California Institute of Technology, under contract with the National Aeronautics and Space Administration under the Exoplanet Exploration Program.</p>
+        <p>Good to know: for most planets found by radial velocity, the archive calculates the radius from the planet's mass instead of measuring it. Orbits are drawn as circles, and stars and planets are not to scale.</p>
+        <p>Built with D3, GSAP, Express and MongoDB. Set in Inter (SIL Open Font License). Not affiliated with or endorsed by NASA.</p>
+        <p>Built by Llostlife. <a href="#" target="_blank" rel="noopener noreferrer">Source on GitHub</a> &middot; <a href="#" id="top">Back to the start</a></p>
+      </div>
+    </section>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

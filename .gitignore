@@ -8,3 +8,4 @@ __pycache__/
 data/Exoplanets_Dataset.csv
 *.log
 Thumbs.db
+assets-orignals/
