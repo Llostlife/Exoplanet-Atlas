@@ -12,6 +12,7 @@ const FONT = "'Inter Variable', system-ui, sans-serif";
 
 const FEATURED_HOST = "TRAPPIST-1";
 const DAYS_PER_SECOND = 0.6;
+const FULL_LABELS = true;
 
 let w = 0;
 let h = 0;
@@ -54,6 +55,32 @@ const starColor = scaleLinear()
 
 const scenes = ["timeline", "period", "habitable", "orbit"];
 const orbitStart = (scenes.length - 2) / (scenes.length - 1);
+const sceneNames = {
+  timeline: "Discovery timeline",
+  period: "Size vs orbit",
+  habitable: "Habitable zone",
+  orbit: FEATURED_HOST + " system"
+};
+const nav = document.getElementById("progress");
+nav.innerHTML = scenes
+  .map((s, i) => `<button type="button" data-scene="${i}" aria-label="${sceneNames[s]}"><span>${sceneNames[s]}</span></button>`)
+  .join("");
+nav.addEventListener("click", e => {
+  const button = e.target.closest("button");
+  if (!button) return;
+  window.scrollTo({ top: Number(button.dataset.scene) * 2 * window.innerHeight, behavior: "smooth" });
+});
+let activeScene = -1;
+
+function updateNav(t) {
+  const i = Math.round(t * (scenes.length - 1));
+  if (i === activeScene) return;
+  activeScene = i;
+  nav.querySelectorAll("button").forEach((b, k) => {
+    b.classList.toggle("active", k === i);
+    b.setAttribute("aria-current", k === i ? "true" : "false");
+  });
+}
 
 const shortNumber = n => (n >= 1000 ? n / 1000 + "k" : String(n));
 
@@ -149,7 +176,7 @@ const axes = {
       ctx.fillStyle = "#c9d0e8";
       ctx.textAlign = "center";
       ctx.textBaseline = "bottom";
-      for (const d of orbitInfo.system) ctx.fillText(d.planet.name.split(" ").pop(), d.x, d.y - d.r - 5);
+      for (const d of orbitInfo.system)ctx.fillText(FULL_LABELS ? d.planet.name : d.planet.name.split(" ").pop(), d.x, d.y - d.r - 5);
       ctx.fillStyle = "#8a93b2";
       ctx.textBaseline = "top";
       ctx.fillText(FEATURED_HOST + " system, star and planets not to scale, 1 second = " + DAYS_PER_SECOND + " days", orbitInfo.cx, h - 28);
@@ -369,6 +396,7 @@ function draw() {
 }
 
 function render(t) {
+  updateNav(t);
   updateOrbits();
   const f = t * (scenes.length - 1);
   const i = Math.min(Math.floor(f), scenes.length - 2);
@@ -447,7 +475,7 @@ gsap.ticker.add(time => {
 window.addEventListener("pointermove", e => {
   mouse.x = e.clientX;
   mouse.y = e.clientY;
-  mouse.active = !e.target.closest(".card, #legend");
+  mouse.active = !e.target.closest(".card, #legend, #progress")
   render(progress.t);
 });
 document.documentElement.addEventListener("mouseleave", () => {
