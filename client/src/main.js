@@ -3,11 +3,18 @@ import "@fontsource-variable/inter";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { scaleLog, scaleLinear, rgb } from "d3";
+import { createPlanets } from "./planets3d.js";
 
 gsap.registerPlugin(ScrollTrigger);
 
 const canvas = document.getElementById("stage");
 const ctx = canvas.getContext("2d");
+let planets3d = { render() {}, resize() {} };
+try {
+  planets3d = createPlanets(document.getElementById("planets"));
+} catch (error) {
+  console.warn("3D planets skipped:", error);
+}
 const FONT = "'Inter Variable', system-ui, sans-serif";
 
 const FEATURED_HOST = "TRAPPIST-1";
@@ -125,21 +132,23 @@ const axes = {
       ctx.textAlign = "left";
       ctx.fillText("too hot", x2 + 8, 48);
     },
-    over(alpha) {
+      over(alpha) {
+      if (!orbitInfo) return;
+      const { system, cx, cy, unit, earthX } = orbitInfo;
       ctx.globalAlpha = alpha;
-      ctx.strokeStyle = "#ffffff";
-      ctx.fillStyle = "#ffffff";
-      ctx.lineWidth = 1.2;
+      ctx.fillStyle = "#c9d0e8";
       ctx.textAlign = "center";
       ctx.textBaseline = "bottom";
-      for (const world of worlds) {
-        const x = xFlux(world.flux);
-        const y = yRadius(world.radius);
-        ctx.beginPath();
-        ctx.arc(x, y, 5, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.fillText(world.name, x, y - 9);
-      }
+      for (const d of system) ctx.fillText(FULL_LABELS ? d.planet.name : d.planet.name.split(" ").pop(), d.x, d.y - d.r - 5);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(earthX, cy, unit, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.textBaseline = "top";
+      ctx.fillText("Earth, for scale", earthX, cy + unit + 8);
+      ctx.fillStyle = "#8a93b2";
+      ctx.fillText(FEATURED_HOST + " system. Planet sizes are to scale, the star and orbits are not. 1 second = " + DAYS_PER_SECOND + " days", cx, h - 28);
     }
   },
   orbit: {
@@ -253,15 +262,19 @@ function placeOrbit() {
   if (!system.length) return;
   const maxA = Math.max(...system.map(d => d.planet.semi_major_au));
   const pxPerAU = (0.42 * Math.min(w, h)) / maxA;
+  const unit = Math.min(6, 22 / Math.max(...system.map(d => d.planet.radius_earth || 1)));
   const lums = system
     .filter(d => d.planet.insolation_earth > 0)
     .map(d => d.planet.insolation_earth * d.planet.semi_major_au ** 2)
     .sort((a, b) => a - b);
   const lum = lums.length ? lums[Math.floor(lums.length / 2)] : 0;
+  const cx = w * 0.62;
   orbitInfo = {
     system,
-    cx: w * 0.62,
+    unit,
+    cx,
     cy: h * 0.5,
+    earthX: Math.min(cx + maxA * pxPerAU + 56, w - 90),
     teff: system[0].planet.star_teff_k,
     zoneInner: lum ? Math.sqrt(lum / HZ.inner) * pxPerAU : 0,
     zoneOuter: lum ? Math.sqrt(lum / HZ.outer) * pxPerAU : 0
@@ -269,9 +282,9 @@ function placeOrbit() {
   system.forEach((d, i) => {
     d.orbit = { radius: d.planet.semi_major_au * pxPerAU, phase: i * 2.4 };
     d.pos.orbit = {
-      x: orbitInfo.cx,
+      x: cx,
       y: orbitInfo.cy,
-      r: 4 + Math.min(d.planet.radius_earth || 1, 4) * 2,
+      r: unit * (d.planet.radius_earth || 1),
       ring: d.planet.zone === "habitable" ? 1 : 0
     };
   });
@@ -447,6 +460,7 @@ function resize() {
   xPeriod.range([60, w - 40]);
   xFlux.range([60, w - 40]);
   yRadius.range([h - 60, 40]);
+  planets3d.resize();
   layoutAll();
   render(progress.t);
 }
@@ -477,6 +491,7 @@ gsap.to(progress, {
 gsap.ticker.add(time => {
     if (!reduceMotion) clock = time;
   if (progress.t > orbitStart) render(progress.t);
+    planets3d.render(time, reduceMotion);
 });
 
 window.addEventListener("pointermove", e => {
