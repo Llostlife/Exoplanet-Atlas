@@ -9,7 +9,7 @@ gsap.registerPlugin(ScrollTrigger);
 
 const canvas = document.getElementById("stage");
 const ctx = canvas.getContext("2d");
-let planets3d = { render() {}, resize() {} };
+let planets3d = { render() {}, resize() {}, setScene() {} };
 try {
   planets3d = createPlanets(document.getElementById("planets"));
 } catch (error) {
@@ -63,6 +63,7 @@ const starColor = scaleLinear()
 
 const scenes = ["timeline", "period", "habitable", "orbit"];
 const orbitStart = (scenes.length - 2) / (scenes.length - 1);
+
 const sceneNames = {
   timeline: "Discovery timeline",
   period: "Size vs orbit",
@@ -132,23 +133,21 @@ const axes = {
       ctx.textAlign = "left";
       ctx.fillText("too hot", x2 + 8, 48);
     },
-      over(alpha) {
-      if (!orbitInfo) return;
-      const { system, cx, cy, unit, earthX } = orbitInfo;
+    over(alpha) {
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = "#c9d0e8";
+      ctx.strokeStyle = "#ffffff";
+      ctx.fillStyle = "#ffffff";
+      ctx.lineWidth = 1.2;
       ctx.textAlign = "center";
       ctx.textBaseline = "bottom";
-      for (const d of system) ctx.fillText(FULL_LABELS ? d.planet.name : d.planet.name.split(" ").pop(), d.x, d.y - d.r - 5);
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(earthX, cy, unit, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.textBaseline = "top";
-      ctx.fillText("Earth, for scale", earthX, cy + unit + 8);
-      ctx.fillStyle = "#8a93b2";
-      ctx.fillText(FEATURED_HOST + " system. Planet sizes are to scale, the star and orbits are not. 1 second = " + DAYS_PER_SECOND + " days", cx, h - 28);
+      for (const world of worlds) {
+        const x = xFlux(world.flux);
+        const y = yRadius(world.radius);
+        ctx.beginPath();
+        ctx.arc(x, y, 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillText(world.name, x, y - 9);
+      }
     }
   },
   orbit: {
@@ -186,14 +185,21 @@ const axes = {
     },
     over(alpha) {
       if (!orbitInfo) return;
+      const { system, cx, cy, unit, earthX } = orbitInfo;
       ctx.globalAlpha = alpha;
       ctx.fillStyle = "#c9d0e8";
       ctx.textAlign = "center";
       ctx.textBaseline = "bottom";
-      for (const d of orbitInfo.system)ctx.fillText(FULL_LABELS ? d.planet.name : d.planet.name.split(" ").pop(), d.x, d.y - d.r - 5);
-      ctx.fillStyle = "#8a93b2";
+      for (const d of system) ctx.fillText(FULL_LABELS ? d.planet.name : d.planet.name.split(" ").pop(), d.x, d.y - d.r - 5);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(earthX, cy, unit, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.textBaseline = "top";
-      ctx.fillText(FEATURED_HOST + " system, star and planets not to scale, 1 second = " + DAYS_PER_SECOND + " days", orbitInfo.cx, h - 28);
+      ctx.fillText("Earth, for scale", earthX, cy + unit + 8);
+      ctx.fillStyle = "#8a93b2";
+      ctx.fillText(FEATURED_HOST + " system. Planet sizes are to scale, the star and orbits are not. 1 second = " + DAYS_PER_SECOND + " days", cx, h - 28);
     }
   }
 };
@@ -422,6 +428,7 @@ function render(t) {
   const e = ease(p);
   const from = scenes[i];
   const to = scenes[i + 1];
+  planets3d.setScene(from, to, e, t);
   for (const d of dots) {
     const pa = d.pos[from];
     const pb = d.pos[to];
@@ -489,15 +496,15 @@ gsap.to(progress, {
 });
 
 gsap.ticker.add(time => {
-    if (!reduceMotion) clock = time;
+  if (!reduceMotion) clock = time;
   if (progress.t > orbitStart) render(progress.t);
-    planets3d.render(time, reduceMotion);
+  planets3d.render(time, reduceMotion);
 });
 
 window.addEventListener("pointermove", e => {
   mouse.x = e.clientX;
   mouse.y = e.clientY;
-  mouse.active = !e.target.closest(".card, #legend, #progress")
+  mouse.active = !e.target.closest(".card, #legend, #progress");
   render(progress.t);
 });
 document.documentElement.addEventListener("mouseleave", () => {
@@ -511,6 +518,7 @@ document.getElementById("top").addEventListener("click", e => {
   e.preventDefault();
   window.scrollTo({ top: 0, behavior: "smooth" });
 });
+
 resize();
 window.addEventListener("resize", resize);
 main();
