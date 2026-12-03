@@ -1,10 +1,22 @@
 import * as THREE from "three";
 
 const SPECS = [
-  { name: "venus", scene: "timeline", x: 0.27, y: 0.29, size: 0.14, lean: 0.05, spin: 0.04 },
-  { name: "saturn", scene: "timeline", x: 0.78, y: 0.2, size: 0.07, lean: 0.4, spin: 0.07, rings: true },
-  { name: "pluto", scene: "period", x: 0.73, y: 0.69, size: 0.08, lean: 0.12, spin: 0.05 },
-  { name: "neptune", scene: "orbit", x: 0.17, y: 0.3, size: 0.13, lean: 0.49, spin: 0.06 }
+  {
+    name: "venus", scene: "timeline", lean: 0.05, spin: 0.04,
+    place: (w, h) => ({ x: (0.3154 * w + 83) / w, y: 0.435, r: Math.max(24, Math.min(0.36 * h, 0.315 * w - 117)) })
+  },
+  {
+    name: "saturn", scene: "timeline", lean: 0.4, spin: 0.07, rings: true,
+    place: (w, h) => ({ x: (0.8555 * w - 105) / w, y: 0.2, r: Math.max(20, Math.min(0.06 * h, 0.0628 * w - 56)) })
+  },
+  {
+    name: "pluto", scene: "period", lean: 0.12, spin: 0.05,
+    place: (w, h) => ({ x: 0.73, y: 0.69, r: 0.08 * h })
+  },
+  {
+    name: "neptune", scene: "orbit", lean: 0.49, spin: 0.06,
+    place: (w, h) => ({ x: 0.17, y: 0.3, r: 0.13 * h })
+  }
 ];
 
 export function createPlanets(canvas) {
@@ -94,11 +106,15 @@ export function createPlanets(canvas) {
 
   let viewW = 1;
   let viewH = 1;
+  let pxW = 1;
+  let pxH = 1;
   let state = { from: "timeline", to: "timeline", e: 0, t: 0 };
 
   function resize() {
     const width = document.documentElement.clientWidth;
     const height = window.innerHeight;
+    pxW = width;
+    pxH = height;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
@@ -111,19 +127,20 @@ export function createPlanets(canvas) {
     state = { from, to, e, t };
   }
 
-  function screenX(spec, sceneName) {
-    if (spec.scene === sceneName) return spec.x;
-    return spec.x < 0.5 ? -0.3 : 1.3;
+  function screenX(spec, spot, sceneName) {
+    if (spec.scene === sceneName) return spot.x;
+    return spot.x < 0.5 ? -0.3 : 1.3;
   }
 
   function render(time, reduceMotion) {
     for (const p of planets) {
-      const a = screenX(p.spec, state.from);
-      const b = screenX(p.spec, state.to);
+      const spot = p.spec.place(pxW, pxH);
+      const a = screenX(p.spec, spot, state.from);
+      const b = screenX(p.spec, spot, state.to);
       const x = a + (b - a) * state.e;
-      p.group.visible = x > -0.2 && x < 1.2;
-      p.group.position.set((x - 0.5) * viewW, (0.5 - p.spec.y) * viewH, 0);
-      p.group.scale.setScalar(p.spec.size * viewH);
+      p.group.visible = x > -0.25 && x < 1.25;
+      p.group.position.set((x - 0.5) * viewW, (0.5 - spot.y) * viewH, 0);
+      p.group.scale.setScalar((spot.r / pxH) * viewH);
       p.body.rotation.y = (reduceMotion ? 0 : time * p.spec.spin) + state.t * 5;
     }
     renderer.render(scene, camera);
