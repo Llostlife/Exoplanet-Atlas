@@ -36,7 +36,7 @@ export function createPlanets(canvas) {
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
 
   function loadTexture(name) {
-    const url = "/textures/" + name + ".jpg";
+     const url = import.meta.env.BASE_URL + "textures/" + name + ".jpg";
     const texture = loader.load(url, undefined, undefined, () => {
       console.warn("Texture not found: " + url + " (file names must be lowercase)");
     });

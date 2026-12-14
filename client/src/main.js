@@ -16,6 +16,9 @@ try {
   console.warn("3D planets skipped:", error);
 }
 const FONT = "'Inter Variable', system-ui, sans-serif";
+const source = import.meta.env.DEV
+  ? { planets: "/api/planets", zones: "/api/zones" }
+  : { planets: import.meta.env.BASE_URL + "data/planets.json", zones: import.meta.env.BASE_URL + "data/zones.json" };
 
 const FEATURED_HOST = "TRAPPIST-1";
 const DAYS_PER_SECOND = 0.6;
@@ -473,13 +476,13 @@ function resize() {
 }
 
 async function main() {
-  const res = await fetch("/api/planets");
+  const res = await fetch(source.planets);
   const planets = await res.json();
   dots = planets.map(p => ({ planet: p, x: 0, y: 0, r: 0, ring: 0, pos: {} }));
   for (const d of dots) groups[d.planet.method_group]?.push(d);
   layoutAll();
   render(progress.t);
-  const zones = await (await fetch("/api/zones")).json();
+   const zones = await (await fetch(source.zones)).json();
   const habitable = zones.find(z => z.zone === "habitable");
   document.getElementById("hz-count").textContent = habitable ? habitable.count : "many";
 }
